@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+
+  /* Strict dental clinic palette: turquoise-blue & crisp white only */
+  --color-dental: #0b7e96;
+  --color-dental-dark: #075c6e;
+  --color-dental-deep: #082e3a;
+  --color-dental-bright: #4ac0d3;
+  --color-dental-soft: #eaf6f9;
+  --color-dental-mist: #f3fafc;
+  --color-dental-line: #cfe6ec;
+
+  --color-canvas: #ffffff;
+  --color-ink: #0b2a35;
+  --color-ink-muted: #3a5965;
+  --color-ink-subtle: #5b7a86;
+  --color-hairline: #d4e8ee;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-canvas);
+    font-optical-sizing: auto;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  h3,
+  h4 {
+    font-family: var(--font-sans);
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--color-dental);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.brand-accent-bar {
+  background: linear-gradient(90deg, #075c6e 0%, #0b7e96 50%, #39b1c6 100%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

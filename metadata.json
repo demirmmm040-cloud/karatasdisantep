@@ -1,0 +1,6 @@
+{
+  "name": "Özel Karataş Ağız ve Diş Polikliniği",
+  "description": "Gaziantep Şahinbey'de hizmet veren Özel Karataş Ağız ve Diş Polikliniği'nin kurumsal tanıtım ve iletişim web sitesi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
