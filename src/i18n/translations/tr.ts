@@ -504,8 +504,8 @@ export const tr: TranslationDict = {
     eyebrow: 'İletişim',
     heading: 'Bizimle İletişime Geçin',
     subtitle:
-      'Bilgi almak veya randevu planlamak için telefon numaralarımızdan ya da WhatsApp hattımızdan doğrudan ulaşabilirsiniz.',
-    phonesLabel: 'Telefon Numaraları',
+      'Bilgi almak veya randevu planlamak için telefon numaramızdan ya da WhatsApp hattımızdan doğrudan ulaşabilirsiniz.',
+    phonesLabel: 'Telefon Numarası',
     addressLabel: 'Adres',
     directionsCta: "Google Haritalar'da Yol Tarifi",
     openingLabel: 'Açılış Saati',

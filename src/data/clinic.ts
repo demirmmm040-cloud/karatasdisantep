@@ -30,12 +30,6 @@ export const CLINIC_INFO = {
       type: 'Mobil & WhatsApp',
       typeKey: 'mobile' as const,
     },
-    {
-      label: '0342 999 42 81',
-      href: 'tel:+903429994281',
-      type: 'Sabit Hat',
-      typeKey: 'landline' as const,
-    },
   ],
   whatsappUrl: 'https://wa.me/905307994281',
   whatsappNumberRaw: '905307994281',

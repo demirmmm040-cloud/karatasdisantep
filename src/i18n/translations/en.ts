@@ -503,7 +503,7 @@ export const en: TranslationDict = {
     heading: 'Get in Touch',
     subtitle:
       'Call our clinic directly or reach us via WhatsApp for information or to schedule your visit.',
-    phonesLabel: 'Phone Numbers',
+    phonesLabel: 'Phone Number',
     addressLabel: 'Address',
     directionsCta: 'Directions on Google Maps',
     openingLabel: 'Opening Hour',
