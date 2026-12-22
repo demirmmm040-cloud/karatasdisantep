@@ -1,11 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, CalendarDays, Clock, MapPin, Phone } from 'lucide-react';
 import {
-  APPOINTMENT_REASONS,
+  ArrowRight,
+  CalendarDays,
+  Clock,
+  Instagram,
+  MapPin,
+  Phone,
+} from 'lucide-react';
+import {
+  APPOINTMENT_REASON_IDS,
   CLINIC_IMAGES,
   CLINIC_INFO,
   DOCTORS,
 } from '../data/clinic';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { AppointmentReasonId } from '../i18n/types';
 import type { AppointmentPreset } from './AppointmentSection';
 
 interface HeroProps {
@@ -13,176 +22,221 @@ interface HeroProps {
 }
 
 export function Hero({ onQuickBook }: HeroProps) {
+  const { t } = useLanguage();
   const [imageError, setImageError] = useState(false);
-  const [quickReason, setQuickReason] = useState<string>(APPOINTMENT_REASONS[0]);
-  const [quickDoctor, setQuickDoctor] = useState<string>(
-    'Fark Etmez (İlk Uygun Hekim)',
-  );
+  const [quickReasonId, setQuickReasonId] =
+    useState<AppointmentReasonId>('general');
+  const [quickDoctorId, setQuickDoctorId] = useState<string>('');
+  const [doctorError, setDoctorError] = useState<boolean>(false);
 
   const handleQuickSubmit = (e: FormEvent) => {
     e.preventDefault();
-    onQuickBook({ reason: quickReason, doctor: quickDoctor });
+    if (!quickDoctorId) {
+      setDoctorError(true);
+      return;
+    }
+    setDoctorError(false);
+    onQuickBook({ reasonId: quickReasonId, doctorId: quickDoctorId });
   };
 
   return (
     <section
       id="ana-sayfa"
-      className="relative bg-gradient-to-br from-[#E2F3F7] via-[#F0F9FB] to-white border-b border-[#CBE5EC]"
+      className="relative overflow-hidden bg-[#0B2545] text-white"
     >
-      <div className="brand-accent-bar h-[3px] w-full" aria-hidden="true" />
+      <div
+        className="brand-accent-bar relative z-20 h-[3px] w-full"
+        aria-hidden="true"
+      />
 
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-18">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-          <div className="lg:col-span-6 flex flex-col justify-center">
-            <p className="text-[13.5px] font-semibold text-[#0B7E96] mb-4">
-              {CLINIC_INFO.name}
-              <span className="mx-2 text-[#88C7D4]" aria-hidden="true">
-                ·
-              </span>
-              {CLINIC_INFO.district}, {CLINIC_INFO.city}
-            </p>
+      {/* Full-bleed background cover photograph */}
+      {!imageError && (
+        <img
+          src={CLINIC_IMAGES.hero}
+          alt={t.a11y.heroImageAlt}
+          referrerPolicy="no-referrer"
+          onError={() => setImageError(true)}
+          className="absolute inset-0 z-0 h-full w-full object-cover object-center"
+        />
+      )}
 
-            <h1 className="text-[clamp(2.35rem,4.3vw,3.75rem)] font-semibold leading-[1.12] tracking-[-0.015em] text-[#0B2A35] max-w-[15ch]">
-              Gülüşünüz İçin Güven Veren Bir Dokunuş.
-            </h1>
+      {/* Deep dental navy blue contrast scrim keeping text sharply legible in both LTR & RTL */}
+      <div
+        className="absolute inset-0 z-10 bg-gradient-to-r rtl:bg-gradient-to-l from-[#071A31]/92 via-[#0B2545]/78 to-[#0B2545]/45"
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 z-10 bg-gradient-to-t from-[#071A31]/90 via-transparent to-[#071A31]/35"
+        aria-hidden="true"
+      />
 
-            <p className="mt-5 text-[16px] sm:text-[17px] leading-[1.68] text-[#3A5965] max-w-[52ch]">
-              Özel Karataş Ağız ve Diş Polikliniği&apos;nde ağız ve diş
-              sağlığınız için sizi dinleyen, bilgilendiren ve ihtiyaçlarınıza
-              önem veren bir yaklaşımla yanınızdayız.
-            </p>
+      <div className="relative z-20 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-14 pb-12 sm:pt-20 sm:pb-14 lg:pt-24 lg:pb-16">
+        <div className="max-w-2xl text-start">
+          <p className="text-[13.5px] sm:text-[14px] font-semibold text-[#7EB6EC] mb-4 drop-shadow-xs">
+            <span dir="ltr">{CLINIC_INFO.name}</span>
+            <span className="mx-2 text-[#5B9AD6]/70" aria-hidden="true">
+              ·
+            </span>
+            <span>{t.clinic.locationShort}</span>
+          </p>
 
-            <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-3">
-              <a
-                href="#randevu"
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-[#0B7E96] px-6 py-3 text-[15px] font-semibold text-white hover:bg-[#075C6E] transition-colors whitespace-nowrap shadow-xs"
-              >
-                <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Randevu Al</span>
-              </a>
-              <a
-                href="#tedavilerimiz"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[#BFE0E8] bg-white px-6 py-3 text-[15px] font-semibold text-[#0B2A35] hover:border-[#0B7E96] hover:text-[#0B7E96] transition-colors whitespace-nowrap"
-              >
-                Tedavilerimizi Keşfedin
-              </a>
-            </div>
-          </div>
+          <h1 className="text-[clamp(2.25rem,4.6vw,4rem)] font-semibold leading-[1.16] tracking-[-0.015em] text-white max-w-[16ch] drop-shadow-sm">
+            {t.hero.headline}
+          </h1>
 
-          <div className="lg:col-span-6 relative">
-            <div className="relative h-full min-h-[260px] sm:min-h-[340px] lg:min-h-[400px] w-full overflow-hidden rounded-2xl bg-white border border-[#C6E2E9] shadow-sm">
-              {!imageError ? (
-                <img
-                  src={CLINIC_IMAGES.hero}
-                  alt="Doğal ışık alan modern ve ferah diş polikliniği muayene odası"
-                  referrerPolicy="no-referrer"
-                  onError={() => setImageError(true)}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center bg-[#EAF6F9] p-8 text-center">
-                  <span className="text-lg font-semibold text-[#0B2A35]">
-                    {CLINIC_INFO.name}
-                  </span>
-                  <span className="mt-1 text-sm text-[#3A5965]">
-                    {CLINIC_INFO.address}
-                  </span>
-                </div>
-              )}
-            </div>
+          <p className="mt-5 text-[16px] sm:text-[17.5px] leading-[1.7] text-[#EBF2F9] max-w-[54ch]">
+            {t.hero.subtitle}
+          </p>
+
+          <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-3">
+            <a
+              href="#randevu"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-[#104E8B] px-6 py-3 text-[15px] font-semibold text-white hover:bg-[#1560A8] transition-colors whitespace-nowrap shadow-md"
+            >
+              <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.hero.primaryCta}</span>
+            </a>
+            <a
+              href="#tedavilerimiz"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-white/55 bg-white/12 px-6 py-3 text-[15px] font-semibold text-white backdrop-blur-xs hover:bg-white hover:text-[#0B2545] transition-colors whitespace-nowrap"
+            >
+              {t.hero.secondaryCta}
+            </a>
           </div>
         </div>
 
-        {/* Direct Quick-Appointment Bar */}
+        {/* Direct Quick-Appointment Bar over cover */}
         <form
           onSubmit={handleQuickSubmit}
-          aria-label="Hızlı randevu yönlendirme"
-          className="mt-9 rounded-2xl border border-[#C6E2E9] bg-white p-4 sm:p-5 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end"
+          aria-label={t.a11y.quickAppointmentForm}
+          className="mt-10 sm:mt-12 rounded-2xl border border-white/25 bg-white/97 p-4 sm:p-5 shadow-xl backdrop-blur-sm grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end"
         >
-          <div className="md:col-span-5">
+          <div className="md:col-span-5 text-start">
             <label
               htmlFor="hero-reason"
-              className="block text-[12px] font-semibold text-[#3A5965] mb-1.5"
+              className="block text-[12px] font-semibold text-[#3B516B] mb-1.5"
             >
-              Hızlı Randevu · Tedavi veya Muayene Konusu
+              {t.hero.quickReasonLabel}
             </label>
             <select
               id="hero-reason"
-              value={quickReason}
-              onChange={(e) => setQuickReason(e.target.value)}
-              className="w-full min-h-[44px] rounded-lg border border-[#C6E2E9] bg-[#F3FAFC] px-3 text-[14px] font-medium text-[#0B2A35]"
+              value={quickReasonId}
+              onChange={(e) =>
+                setQuickReasonId(e.target.value as AppointmentReasonId)
+              }
+              className="w-full min-h-[44px] rounded-lg border border-[#C6D6E8] bg-[#F5F8FC] px-3 text-[14px] font-medium text-[#0D1F35]"
             >
-              {APPOINTMENT_REASONS.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+              {APPOINTMENT_REASON_IDS.map((reasonId) => (
+                <option key={reasonId} value={reasonId}>
+                  {t.appointment.reasons[reasonId]}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="md:col-span-4">
+          <div className="md:col-span-4 text-start">
             <label
               htmlFor="hero-doctor"
-              className="block text-[12px] font-semibold text-[#3A5965] mb-1.5"
+              className="block text-[12px] font-semibold text-[#3B516B] mb-1.5"
             >
-              Hekim Tercihi
+              {t.hero.quickDoctorLabel}{' '}
+              <span className="text-[#104E8B]">{t.hero.requiredBadge}</span>
             </label>
             <select
               id="hero-doctor"
-              value={quickDoctor}
-              onChange={(e) => setQuickDoctor(e.target.value)}
-              className="w-full min-h-[44px] rounded-lg border border-[#C6E2E9] bg-[#F3FAFC] px-3 text-[14px] font-medium text-[#0B2A35]"
+              required
+              value={quickDoctorId}
+              onChange={(e) => {
+                setQuickDoctorId(e.target.value);
+                if (doctorError) setDoctorError(false);
+              }}
+              aria-invalid={doctorError}
+              className={`w-full min-h-[44px] rounded-lg border bg-[#F5F8FC] px-3 text-[14px] font-medium text-[#0D1F35] ${
+                doctorError ? 'border-[#0B3B6B]' : 'border-[#C6D6E8]'
+              }`}
             >
-              <option value="Fark Etmez (İlk Uygun Hekim)">
-                Fark Etmez (İlk Uygun Hekim)
-              </option>
+              <option value="">{t.hero.selectDoctorPlaceholder}</option>
               {DOCTORS.map((d) => (
-                <option key={d.id} value={d.name}>
+                <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
               ))}
             </select>
+            {doctorError && (
+              <p className="mt-1 text-[12px] font-semibold text-[#0B3B6B]">
+                {t.hero.doctorRequiredError}
+              </p>
+            )}
           </div>
 
           <div className="md:col-span-3">
             <button
               type="submit"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#075C6E] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#054755] transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#0B3B6B] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#082d52] transition-colors whitespace-nowrap cursor-pointer"
             >
-              <span>Tarih &amp; Saat Seç</span>
-              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.hero.quickSubmit}</span>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 rtl:rotate-180"
+                aria-hidden="true"
+              />
             </button>
           </div>
         </form>
 
         {/* Quiet Quick Contact Strip */}
-        <div className="mt-7 pt-5 border-t border-[#CBE5EC] grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="mt-7 pt-5 border-t border-white/22 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="flex items-center gap-2.5">
-            <Phone className="h-4 w-4 shrink-0 text-[#0B7E96]" aria-hidden="true" />
+            <Phone
+              className="h-4 w-4 shrink-0 text-[#7EB6EC]"
+              aria-hidden="true"
+            />
             <a
               href={CLINIC_INFO.phones[0].href}
-              className="text-[14.5px] font-semibold text-[#0B2A35] hover:text-[#0B7E96] transition-colors tabular-nums"
+              dir="ltr"
+              className="text-[14.5px] font-semibold text-white hover:text-[#7EB6EC] transition-colors tabular-nums"
             >
               {CLINIC_INFO.phones[0].label}
             </a>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Clock className="h-4 w-4 shrink-0 text-[#0B7E96]" aria-hidden="true" />
-            <span className="text-[14.5px] font-semibold text-[#0B2A35] tabular-nums">
-              {CLINIC_INFO.openingNote}
+            <Clock
+              className="h-4 w-4 shrink-0 text-[#7EB6EC]"
+              aria-hidden="true"
+            />
+            <span className="text-[14.5px] font-semibold text-white tabular-nums">
+              {t.clinic.openingNote}
             </span>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <MapPin className="h-4 w-4 shrink-0 text-[#0B7E96]" aria-hidden="true" />
+            <MapPin
+              className="h-4 w-4 shrink-0 text-[#7EB6EC]"
+              aria-hidden="true"
+            />
             <a
               href={CLINIC_INFO.googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[14.5px] font-semibold text-[#0B2A35] hover:text-[#0B7E96] transition-colors"
+              className="text-[14.5px] font-semibold text-white hover:text-[#7EB6EC] transition-colors"
             >
-              Şahintepe, Şahinbey / Gaziantep
+              {t.clinic.locationShort}
+            </a>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Instagram
+              className="h-4 w-4 shrink-0 text-[#7EB6EC]"
+              aria-hidden="true"
+            />
+            <a
+              href={CLINIC_INFO.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              dir="ltr"
+              className="text-[14.5px] font-semibold text-white hover:text-[#7EB6EC] transition-colors"
+            >
+              {CLINIC_INFO.instagramHandle}
             </a>
           </div>
         </div>

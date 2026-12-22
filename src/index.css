@@ -1,23 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
-  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "Outfit", "Source Sans 3", system-ui, sans-serif;
+  --font-sans: "Source Sans 3", system-ui, -apple-system, sans-serif;
+  --font-arabic: "IBM Plex Sans Arabic", "Source Sans 3", system-ui, sans-serif;
 
-  /* Strict dental clinic palette: turquoise-blue & crisp white only */
-  --color-dental: #0b7e96;
-  --color-dental-dark: #075c6e;
-  --color-dental-deep: #082e3a;
-  --color-dental-bright: #4ac0d3;
-  --color-dental-soft: #eaf6f9;
-  --color-dental-mist: #f3fafc;
-  --color-dental-line: #cfe6ec;
+  /* Strict dental clinic palette: deep navy blue & crisp white only */
+  --color-dental: #104e8b;
+  --color-dental-dark: #0b3b6b;
+  --color-dental-deep: #0b2545;
+  --color-dental-bright: #5b9ad6;
+  --color-dental-soft: #edf3fa;
+  --color-dental-mist: #f5f8fc;
+  --color-dental-line: #c6d6e8;
 
   --color-canvas: #ffffff;
-  --color-ink: #0b2a35;
-  --color-ink-muted: #3a5965;
-  --color-ink-subtle: #5b7a86;
-  --color-hairline: #d4e8ee;
+  --color-ink: #0d1f35;
+  --color-ink-muted: #3b516b;
+  --color-ink-subtle: #59708a;
+  --color-hairline: #d3dfec;
 }
 
 @layer base {
@@ -26,19 +27,36 @@
     font-family: var(--font-sans);
     color: var(--color-ink);
     background-color: var(--color-canvas);
-    font-optical-sizing: auto;
+    font-size: 16px;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  html[lang="ar"] {
+    font-family: var(--font-arabic);
+  }
+
+  html[lang="ar"] h1,
+  html[lang="ar"] h2,
+  html[lang="ar"] h3,
+  html[lang="ar"] h4 {
+    font-family: var(--font-arabic);
+    letter-spacing: 0;
   }
 
   h1,
   h2 {
     font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
   h3,
   h4 {
-    font-family: var(--font-sans);
+    font-family: var(--font-display);
     text-wrap: balance;
     letter-spacing: -0.01em;
   }
@@ -68,7 +86,11 @@
 }
 
 .brand-accent-bar {
-  background: linear-gradient(90deg, #075c6e 0%, #0b7e96 50%, #39b1c6 100%);
+  background: linear-gradient(90deg, #0b3b6b 0%, #104e8b 50%, #3a82c9 100%);
+}
+
+html[dir="rtl"] .brand-accent-bar {
+  background: linear-gradient(270deg, #0b3b6b 0%, #104e8b 50%, #3a82c9 100%);
 }
 
 .no-scrollbar::-webkit-scrollbar {

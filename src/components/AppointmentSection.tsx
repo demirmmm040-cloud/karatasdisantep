@@ -14,21 +14,25 @@ import {
   UserRound,
 } from 'lucide-react';
 import {
-  APPOINTMENT_REASONS,
+  APPOINTMENT_REASON_IDS,
   APPOINTMENT_TIME_SLOTS,
   CLINIC_INFO,
   DOCTORS,
 } from '../data/clinic';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { AppointmentReasonId, TranslationDict } from '../i18n/types';
 
 export interface AppointmentPreset {
-  reason?: string;
-  doctor?: string;
+  reasonId?: AppointmentReasonId;
+  doctorId?: string;
   date?: string;
 }
 
 interface SavedAppointmentRequest {
   id: string;
+  reasonId?: AppointmentReasonId;
   reason: string;
+  doctorId?: string;
   doctor: string;
   date: string;
   time: string;
@@ -58,11 +62,11 @@ function getDefaultDate(): string {
   return formatIsoDate(d);
 }
 
-function formatTurkishDate(isoDate: string): string {
+function formatLocalizedDate(isoDate: string, dateLocale: string): string {
   if (!isoDate) return '-';
   const parsed = new Date(`${isoDate}T12:00:00`);
   if (Number.isNaN(parsed.getTime())) return isoDate;
-  return parsed.toLocaleDateString('tr-TR', {
+  return parsed.toLocaleDateString(dateLocale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -72,37 +76,60 @@ function formatTurkishDate(isoDate: string): string {
 
 function formatCompactDay(
   date: Date,
+  dateLocale: string,
 ): { iso: string; dayLabel: string; numLabel: string } {
   return {
     iso: formatIsoDate(date),
-    dayLabel: date.toLocaleDateString('tr-TR', { weekday: 'short' }),
-    numLabel: date.toLocaleDateString('tr-TR', {
+    dayLabel: date.toLocaleDateString(dateLocale, { weekday: 'short' }),
+    numLabel: date.toLocaleDateString(dateLocale, {
       day: 'numeric',
       month: 'short',
     }),
   };
 }
 
-function buildAppointmentMessage(req: SavedAppointmentRequest): string {
+function resolveReasonLabel(
+  req: SavedAppointmentRequest,
+  t: TranslationDict,
+): string {
+  if (req.reasonId && t.appointment.reasons[req.reasonId]) {
+    return t.appointment.reasons[req.reasonId];
+  }
+  return req.reason;
+}
+
+function buildAppointmentMessage(
+  req: SavedAppointmentRequest,
+  t: TranslationDict,
+): string {
+  const m = t.appointment.whatsappMessage;
+  const reasonLabel = resolveReasonLabel(req, t);
+  const visitLabel =
+    req.visitType === 'first'
+      ? t.appointment.visitFirst
+      : t.appointment.visitFollowup;
   const lines = [
-    `Merhaba, Özel Karataş Ağız ve Diş Polikliniği.`,
-    `Randevu talebi paylaşmak istiyorum:`,
-    `• Talep Kodu: ${req.id}`,
-    `• Konu / Tedavi: ${req.reason}`,
-    `• Hekim Tercihi: ${req.doctor}`,
-    `• Tercih Tarih: ${formatTurkishDate(req.date)}`,
-    `• Tercih Saat: ${req.time} (Uygunluk onayı rica olunur)`,
-    `• Ziyaret Türü: ${req.visitType === 'first' ? 'İlk Muayene' : 'Kontrol / Devam Tedavisi'}`,
-    `• Ad Soyad: ${req.name}`,
-    `• Telefon: ${req.phone}`,
+    m.greeting,
+    m.intro,
+    `• ${m.code}: ${req.id}`,
+    `• ${m.reason}: ${reasonLabel}`,
+    `• ${m.doctor}: ${req.doctor}`,
+    `• ${m.date}: ${formatLocalizedDate(req.date, t.dateLocale)}`,
+    `• ${m.time}: ${req.time} (${m.timeConfirmNote})`,
+    `• ${m.visitType}: ${visitLabel}`,
+    `• ${m.name}: ${req.name}`,
+    `• ${m.phone}: ${req.phone}`,
   ];
   if (req.notes.trim()) {
-    lines.push(`• Not: ${req.notes.trim()}`);
+    lines.push(`• ${m.note}: ${req.notes.trim()}`);
   }
   return lines.join('\n');
 }
 
-function downloadIcsReminder(req: SavedAppointmentRequest) {
+function downloadIcsReminder(
+  req: SavedAppointmentRequest,
+  t: TranslationDict,
+) {
   const [y, m, d] = req.date.split('-').map(Number);
   const [hh, mm] = req.time.split(':').map(Number);
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -112,23 +139,26 @@ function downloadIcsReminder(req: SavedAppointmentRequest) {
     endDate.getDate(),
   )}T${pad(endDate.getHours())}${pad(endDate.getMinutes())}00`;
 
+  const reasonLabel = resolveReasonLabel(req, t);
+  const icsT = t.appointment.ics;
+
   const description = [
-    `Talep Kodu: ${req.id}`,
-    `Konu: ${req.reason}`,
-    `Hekim: ${req.doctor}`,
-    `Not: Klinik tarafından onaylandıktan sonra kesinleşir.`,
-    `Telefon: ${CLINIC_INFO.phones[0].label}`,
+    `${icsT.code}: ${req.id}`,
+    `${icsT.reason}: ${reasonLabel}`,
+    `${icsT.doctor}: ${req.doctor}`,
+    icsT.pendingNote,
+    `${icsT.phone}: ${CLINIC_INFO.phones[0].label}`,
   ].join('\\n');
 
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Ozel Karatas Dis//Randevu Talebi//TR',
+    `PRODID:-//Ozel Karatas Dis//Appointment//${t.locale.toUpperCase()}`,
     'BEGIN:VEVENT',
     `UID:${req.id}@karatasdental`,
     `DTSTART:${start}`,
     `DTEND:${end}`,
-    `SUMMARY:Diş Muayenesi Talebi - ${req.reason}`,
+    `SUMMARY:${icsT.summaryPrefix} - ${reasonLabel}`,
     `LOCATION:${CLINIC_INFO.address}`,
     `DESCRIPTION:${description}`,
     'END:VEVENT',
@@ -147,19 +177,20 @@ function downloadIcsReminder(req: SavedAppointmentRequest) {
 }
 
 export function AppointmentSection({ preset }: AppointmentSectionProps) {
+  const { t } = useLanguage();
   const minDate = useMemo(() => formatIsoDate(new Date()), []);
   const quickDates = useMemo(() => {
     const items: { iso: string; dayLabel: string; numLabel: string }[] = [];
     for (let i = 0; i < 5; i += 1) {
       const d = new Date();
       d.setDate(d.getDate() + i);
-      items.push(formatCompactDay(d));
+      items.push(formatCompactDay(d, t.dateLocale));
     }
     return items;
-  }, []);
+  }, [t.dateLocale]);
 
-  const [reason, setReason] = useState<string>(APPOINTMENT_REASONS[0]);
-  const [doctor, setDoctor] = useState<string>('Fark Etmez (İlk Uygun Hekim)');
+  const [reasonId, setReasonId] = useState<AppointmentReasonId>('general');
+  const [doctorId, setDoctorId] = useState<string>('');
   const [date, setDate] = useState<string>(getDefaultDate);
   const [time, setTime] = useState<string>('10:00');
   const [visitType, setVisitType] = useState<'first' | 'followup'>('first');
@@ -168,9 +199,10 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
   const [notes, setNotes] = useState('');
 
   const [errors, setErrors] = useState<{
-    name?: string;
-    phone?: string;
-    date?: string;
+    doctor?: boolean;
+    name?: boolean;
+    phone?: boolean;
+    date?: boolean;
   }>({});
   const [activeReceipt, setActiveReceipt] =
     useState<SavedAppointmentRequest | null>(null);
@@ -195,11 +227,14 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
 
   useEffect(() => {
     if (!preset) return;
-    if (preset.reason) setReason(preset.reason);
-    if (preset.doctor) setDoctor(preset.doctor);
+    if (preset.reasonId) setReasonId(preset.reasonId);
+    if (preset.doctorId) setDoctorId(preset.doctorId);
     if (preset.date) setDate(preset.date);
+    setErrors((p) => (preset.doctorId ? { ...p, doctor: undefined } : p));
     setActiveReceipt(null);
   }, [preset]);
+
+  const selectedDoctor = DOCTORS.find((d) => d.id === doctorId);
 
   const persistRequests = (items: SavedAppointmentRequest[]) => {
     setSavedRequests(items);
@@ -212,24 +247,41 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const nextErrors: { name?: string; phone?: string; date?: string } = {};
+    const nextErrors: {
+      doctor?: boolean;
+      name?: boolean;
+      phone?: boolean;
+      date?: boolean;
+    } = {};
+    if (!doctorId || !selectedDoctor) {
+      nextErrors.doctor = true;
+    }
     if (name.trim().length < 2) {
-      nextErrors.name = 'Lütfen adınızı ve soyadınızı giriniz.';
+      nextErrors.name = true;
     }
     if (phone.replace(/\D/g, '').length < 10) {
-      nextErrors.phone = 'Lütfen geçerli bir telefon numarası giriniz.';
+      nextErrors.phone = true;
     }
     if (!date) {
-      nextErrors.date = 'Lütfen tercih ettiğiniz tarihi seçiniz.';
+      nextErrors.date = true;
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      if (nextErrors.doctor) {
+        document
+          .getElementById('appt-doctor-step')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
 
     const code = `KR-${String(Math.floor(1000 + Math.random() * 9000))}`;
     const newRequest: SavedAppointmentRequest = {
       id: code,
-      reason,
-      doctor,
+      reasonId,
+      reason: t.appointment.reasons[reasonId],
+      doctorId,
+      doctor: selectedDoctor!.name,
       date,
       time,
       visitType,
@@ -245,7 +297,7 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
 
   const handleCopy = async (req: SavedAppointmentRequest) => {
     try {
-      await navigator.clipboard.writeText(buildAppointmentMessage(req));
+      await navigator.clipboard.writeText(buildAppointmentMessage(req, t));
       setCopiedId(req.id);
       window.setTimeout(() => setCopiedId(null), 2500);
     } catch {
@@ -263,22 +315,21 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
     <section
       id="randevu"
       aria-labelledby="appointment-heading"
-      className="bg-[#E6F4F7] border-b border-[#CBE5EC] py-16 sm:py-20 lg:py-24 scroll-mt-16"
+      className="bg-[#EBF2F9] border-b border-[#C9D8EA] py-16 sm:py-20 lg:py-24 scroll-mt-16"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
-          <p className="text-[13px] font-semibold text-[#0B7E96]">
-            Online Randevu Talebi
+        <div className="max-w-2xl text-start">
+          <p className="text-[13px] font-semibold text-[#104E8B]">
+            {t.appointment.eyebrow}
           </p>
           <h2
             id="appointment-heading"
-            className="mt-2 text-[28px] sm:text-[36px] font-semibold text-[#0B2A35]"
+            className="mt-2 text-[28px] sm:text-[36px] font-semibold text-[#0D1F35]"
           >
-            Randevunuzu Planlayın
+            {t.appointment.heading}
           </h2>
-          <p className="mt-3 text-[15.5px] leading-[1.68] text-[#3A5965]">
-            İhtiyacınız olan işlemi, hekim tercihinizi ve size uygun tarih-saat
-            aralığını seçerek detaylı randevu talebinizi hemen oluşturabilirsiniz.
+          <p className="mt-3 text-[15.5px] leading-[1.68] text-[#3B516B]">
+            {t.appointment.subtitle}
           </p>
         </div>
 
@@ -286,41 +337,41 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="lg:col-span-8 rounded-2xl border border-[#C6E2E9] bg-white p-6 sm:p-8 space-y-8 shadow-xs"
+            className="lg:col-span-8 rounded-2xl border border-[#C6D6E8] bg-white p-6 sm:p-8 space-y-8 shadow-xs text-start"
           >
             {/* Step 1 */}
             <div>
               <div className="flex items-center gap-2.5 mb-3.5">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0B7E96] text-[13px] font-bold text-white shrink-0">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#104E8B] text-[13px] font-bold text-white shrink-0">
                   1
                 </span>
-                <h3 className="text-[16.5px] font-bold text-[#0B2A35] flex items-center gap-2">
+                <h3 className="text-[16.5px] font-bold text-[#0D1F35] flex items-center gap-2">
                   <Stethoscope
-                    className="h-4 w-4 text-[#0B7E96]"
+                    className="h-4 w-4 text-[#104E8B] shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Tedavi veya Muayene Konusu</span>
+                  <span>{t.appointment.step1Title}</span>
                 </h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                {APPOINTMENT_REASONS.map((item) => {
-                  const active = reason === item;
+                {APPOINTMENT_REASON_IDS.map((id) => {
+                  const active = reasonId === id;
                   return (
                     <button
-                      key={item}
+                      key={id}
                       type="button"
                       onClick={() => {
-                        setReason(item);
+                        setReasonId(id);
                         setActiveReceipt(null);
                       }}
                       aria-pressed={active}
-                      className={`min-h-[44px] rounded-xl border px-3.5 py-2.5 text-left text-[13.5px] font-medium transition-colors cursor-pointer ${
+                      className={`min-h-[44px] rounded-xl border px-3.5 py-2.5 text-start text-[13.5px] font-medium transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#0B7E96] bg-[#E6F4F7] text-[#075C6E] font-semibold'
-                          : 'border-[#CFE6EC] bg-[#F6FBFC] text-[#3A5965] hover:border-[#0B7E96]/55 hover:bg-white'
+                          ? 'border-[#104E8B] bg-[#EBF2F9] text-[#0B3B6B] font-semibold'
+                          : 'border-[#C6D6E8] bg-[#F7FAFD] text-[#3B516B] hover:border-[#104E8B]/55 hover:bg-white'
                       }`}
                     >
-                      {item}
+                      {t.appointment.reasons[id]}
                     </button>
                   );
                 })}
@@ -328,74 +379,92 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
             </div>
 
             {/* Step 2 */}
-            <div className="pt-6 border-t border-[#E6F4F7]">
-              <div className="flex items-center gap-2.5 mb-3.5">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0B7E96] text-[13px] font-bold text-white shrink-0">
-                  2
+            <div
+              id="appt-doctor-step"
+              className="pt-6 border-t border-[#EBF2F9]"
+            >
+              <div className="flex items-center justify-between gap-2 mb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#104E8B] text-[13px] font-bold text-white shrink-0">
+                    2
+                  </span>
+                  <h3 className="text-[16.5px] font-bold text-[#0D1F35] flex items-center gap-2">
+                    <UserRound
+                      className="h-4 w-4 text-[#104E8B] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{t.appointment.step2Title}</span>
+                  </h3>
+                </div>
+                <span className="text-[12.5px] font-semibold text-[#104E8B]">
+                  {t.appointment.required}
                 </span>
-                <h3 className="text-[16.5px] font-bold text-[#0B2A35] flex items-center gap-2">
-                  <UserRound
-                    className="h-4 w-4 text-[#0B7E96]"
-                    aria-hidden="true"
-                  />
-                  <span>Hekim Tercihi</span>
-                </h3>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {[
-                  {
-                    label: 'Fark Etmez (İlk Uygun Hekim)',
-                    sub: 'En erken uygunluk',
-                  },
-                  ...DOCTORS.map((d) => ({ label: d.name, sub: d.title })),
-                ].map((opt) => {
-                  const active = doctor === opt.label;
+              <div
+                className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                role="group"
+                aria-label={t.a11y.doctorSelection}
+              >
+                {DOCTORS.map((d) => {
+                  const active = doctorId === d.id;
+                  const localizedDoc = t.doctors.items[d.id];
                   return (
                     <button
-                      key={opt.label}
+                      key={d.id}
                       type="button"
                       onClick={() => {
-                        setDoctor(opt.label);
+                        setDoctorId(d.id);
+                        setErrors((p) => ({ ...p, doctor: undefined }));
                         setActiveReceipt(null);
                       }}
                       aria-pressed={active}
-                      className={`min-h-[58px] rounded-xl border px-4 py-2.5 text-left transition-colors cursor-pointer ${
+                      className={`min-h-[62px] rounded-xl border px-4 py-3 text-start transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#0B7E96] bg-[#E6F4F7] text-[#075C6E]'
-                          : 'border-[#CFE6EC] bg-[#F6FBFC] text-[#0B2A35] hover:border-[#0B7E96]/55 hover:bg-white'
+                          ? 'border-[#104E8B] bg-[#EBF2F9] text-[#0B3B6B]'
+                          : errors.doctor
+                            ? 'border-[#0B3B6B] bg-[#F5F8FC] text-[#0D1F35] hover:border-[#104E8B]'
+                            : 'border-[#C6D6E8] bg-[#F7FAFD] text-[#0D1F35] hover:border-[#104E8B]/55 hover:bg-white'
                       }`}
                     >
-                      <span className="block text-[14px] font-semibold leading-snug">
-                        {opt.label}
+                      <span
+                        dir="ltr"
+                        className="block text-[15px] font-semibold leading-snug text-start"
+                      >
+                        {d.name}
                       </span>
-                      <span className="mt-0.5 block text-[12px] text-[#5B7A86]">
-                        {opt.sub}
+                      <span className="mt-0.5 block text-[12.5px] text-[#59708A]">
+                        {localizedDoc.title}
                       </span>
                     </button>
                   );
                 })}
               </div>
+              {errors.doctor && (
+                <p className="mt-2 text-[13px] font-semibold text-[#0B3B6B]">
+                  {t.appointment.errors.doctor}
+                </p>
+              )}
             </div>
 
             {/* Step 3 */}
-            <div className="pt-6 border-t border-[#E6F4F7]">
+            <div className="pt-6 border-t border-[#EBF2F9]">
               <div className="flex items-center gap-2.5 mb-3.5">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0B7E96] text-[13px] font-bold text-white shrink-0">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#104E8B] text-[13px] font-bold text-white shrink-0">
                   3
                 </span>
-                <h3 className="text-[16.5px] font-bold text-[#0B2A35] flex items-center gap-2">
+                <h3 className="text-[16.5px] font-bold text-[#0D1F35] flex items-center gap-2">
                   <CalendarDays
-                    className="h-4 w-4 text-[#0B7E96]"
+                    className="h-4 w-4 text-[#104E8B] shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Tercih Ettiğiniz Tarih ve Saat</span>
+                  <span>{t.appointment.step3Title}</span>
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div className="md:col-span-7">
-                  <p className="text-[12.5px] font-medium text-[#5B7A86] mb-2">
-                    Hızlı tarih seçimi
+                  <p className="text-[12.5px] font-medium text-[#59708A] mb-2">
+                    {t.appointment.quickDateLabel}
                   </p>
                   <div className="grid grid-cols-5 gap-1.5">
                     {quickDates.map((qd) => {
@@ -412,14 +481,14 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                           aria-pressed={active}
                           className={`rounded-lg border py-2 px-1 text-center transition-colors cursor-pointer ${
                             active
-                              ? 'border-[#0B7E96] bg-[#0B7E96] text-white font-semibold'
-                              : 'border-[#CFE6EC] bg-[#F6FBFC] text-[#3A5965] hover:border-[#0B7E96]/60'
+                              ? 'border-[#104E8B] bg-[#104E8B] text-white font-semibold'
+                              : 'border-[#C6D6E8] bg-[#F7FAFD] text-[#3B516B] hover:border-[#104E8B]/60'
                           }`}
                         >
-                          <span className="block text-[11px] uppercase opacity-85">
+                          <span className="block text-[11px] opacity-85 truncate">
                             {qd.dayLabel}
                           </span>
-                          <span className="block text-[12.5px] mt-0.5 tabular-nums">
+                          <span className="block text-[12px] mt-0.5 tabular-nums truncate">
                             {qd.numLabel}
                           </span>
                         </button>
@@ -431,13 +500,14 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                 <div className="md:col-span-5">
                   <label
                     htmlFor="appt-date"
-                    className="block text-[12.5px] font-medium text-[#5B7A86] mb-2"
+                    className="block text-[12.5px] font-medium text-[#59708A] mb-2"
                   >
-                    Veya takvimden seçin
+                    {t.appointment.calendarLabel}
                   </label>
                   <input
                     id="appt-date"
                     type="date"
+                    dir="ltr"
                     min={minDate}
                     value={date}
                     onChange={(e) => {
@@ -445,20 +515,20 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                       setErrors((p) => ({ ...p, date: undefined }));
                       setActiveReceipt(null);
                     }}
-                    className="w-full min-h-[48px] rounded-lg border border-[#BFE0E8] bg-white px-3.5 text-[14.5px] font-medium text-[#0B2A35] tabular-nums"
+                    className="w-full min-h-[48px] rounded-lg border border-[#B5CAE2] bg-white px-3.5 text-[14.5px] font-medium text-[#0D1F35] tabular-nums"
                   />
                   {errors.date && (
-                    <p className="mt-1 text-[12.5px] text-[#075C6E] font-semibold">
-                      {errors.date}
+                    <p className="mt-1 text-[12.5px] text-[#0B3B6B] font-semibold">
+                      {t.appointment.errors.date}
                     </p>
                   )}
                 </div>
               </div>
 
               <div className="mt-5">
-                <p className="text-[12.5px] font-medium text-[#5B7A86] mb-2 flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Tercih edilen saat aralığı (Açılış: 09.00)</span>
+                <p className="text-[12.5px] font-medium text-[#59708A] mb-2 flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t.appointment.timeSlotLabel}</span>
                 </p>
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {APPOINTMENT_TIME_SLOTS.map((slot) => {
@@ -467,6 +537,7 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                       <button
                         key={slot}
                         type="button"
+                        dir="ltr"
                         onClick={() => {
                           setTime(slot);
                           setActiveReceipt(null);
@@ -474,8 +545,8 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                         aria-pressed={active}
                         className={`min-h-[40px] rounded-lg border text-[13.5px] font-medium tabular-nums transition-colors cursor-pointer ${
                           active
-                            ? 'border-[#0B7E96] bg-[#0B7E96] text-white font-semibold'
-                            : 'border-[#CFE6EC] bg-white text-[#3A5965] hover:border-[#0B7E96]/60'
+                            ? 'border-[#104E8B] bg-[#104E8B] text-white font-semibold'
+                            : 'border-[#C6D6E8] bg-white text-[#3B516B] hover:border-[#104E8B]/60'
                         }`}
                       >
                         {slot}
@@ -483,22 +554,20 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                     );
                   })}
                 </div>
-                <p className="mt-2.5 text-[12.5px] text-[#5B7A86]">
-                  Klinik açılış saati 09.00&apos;dır. Seçtiğiniz saat kesin
-                  randevu saati değil, tercih ettiğiniz aralıktır; güncel
-                  uygunluk kliniğimizce teyit edilir.
+                <p className="mt-2.5 text-[12.5px] text-[#59708A]">
+                  {t.appointment.timeNote}
                 </p>
               </div>
             </div>
 
             {/* Step 4 */}
-            <div className="pt-6 border-t border-[#E6F4F7]">
+            <div className="pt-6 border-t border-[#EBF2F9]">
               <div className="flex items-center gap-2.5 mb-4">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0B7E96] text-[13px] font-bold text-white shrink-0">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#104E8B] text-[13px] font-bold text-white shrink-0">
                   4
                 </span>
-                <h3 className="text-[16.5px] font-bold text-[#0B2A35]">
-                  İletişim Bilgileriniz
+                <h3 className="text-[16.5px] font-bold text-[#0D1F35]">
+                  {t.appointment.step4Title}
                 </h3>
               </div>
 
@@ -506,9 +575,9 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                 <div>
                   <label
                     htmlFor="appt-name"
-                    className="block text-[13.5px] font-semibold text-[#0B2A35] mb-1.5"
+                    className="block text-[13.5px] font-semibold text-[#0D1F35] mb-1.5"
                   >
-                    Ad Soyad
+                    {t.appointment.nameLabel}
                   </label>
                   <input
                     id="appt-name"
@@ -520,14 +589,16 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                       if (errors.name)
                         setErrors((p) => ({ ...p, name: undefined }));
                     }}
-                    placeholder="Örn. Adınız Soyadınız"
-                    className={`w-full min-h-[46px] rounded-lg border px-3.5 text-[15px] text-[#0B2A35] placeholder:text-[#7E9BA6] ${
-                      errors.name ? 'border-[#075C6E] bg-[#F3FAFC]' : 'border-[#BFE0E8]'
+                    placeholder={t.appointment.namePlaceholder}
+                    className={`w-full min-h-[46px] rounded-lg border px-3.5 text-[15px] text-[#0D1F35] placeholder:text-[#7A90A8] ${
+                      errors.name
+                        ? 'border-[#0B3B6B] bg-[#F5F8FC]'
+                        : 'border-[#B5CAE2]'
                     }`}
                   />
                   {errors.name && (
-                    <p className="mt-1 text-[12.5px] font-semibold text-[#075C6E]">
-                      {errors.name}
+                    <p className="mt-1 text-[12.5px] font-semibold text-[#0B3B6B]">
+                      {t.appointment.errors.name}
                     </p>
                   )}
                 </div>
@@ -535,13 +606,14 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                 <div>
                   <label
                     htmlFor="appt-phone"
-                    className="block text-[13.5px] font-semibold text-[#0B2A35] mb-1.5"
+                    className="block text-[13.5px] font-semibold text-[#0D1F35] mb-1.5"
                   >
-                    Telefon Numarası
+                    {t.appointment.phoneLabel}
                   </label>
                   <input
                     id="appt-phone"
                     type="tel"
+                    dir="ltr"
                     autoComplete="tel"
                     value={phone}
                     onChange={(e) => {
@@ -550,44 +622,46 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                         setErrors((p) => ({ ...p, phone: undefined }));
                     }}
                     placeholder="05XX XXX XX XX"
-                    className={`w-full min-h-[46px] rounded-lg border px-3.5 text-[15px] text-[#0B2A35] placeholder:text-[#7E9BA6] tabular-nums ${
-                      errors.phone ? 'border-[#075C6E] bg-[#F3FAFC]' : 'border-[#BFE0E8]'
+                    className={`w-full min-h-[46px] rounded-lg border px-3.5 text-[15px] text-[#0D1F35] placeholder:text-[#7A90A8] tabular-nums text-start rtl:text-end ${
+                      errors.phone
+                        ? 'border-[#0B3B6B] bg-[#F5F8FC]'
+                        : 'border-[#B5CAE2]'
                     }`}
                   />
                   {errors.phone && (
-                    <p className="mt-1 text-[12.5px] font-semibold text-[#075C6E]">
-                      {errors.phone}
+                    <p className="mt-1 text-[12.5px] font-semibold text-[#0B3B6B]">
+                      {t.appointment.errors.phone}
                     </p>
                   )}
                 </div>
               </div>
 
               <div className="mt-4">
-                <p className="text-[13.5px] font-semibold text-[#0B2A35] mb-2">
-                  Ziyaret Türü
+                <p className="text-[13.5px] font-semibold text-[#0D1F35] mb-2">
+                  {t.appointment.visitTypeLabel}
                 </p>
-                <div className="inline-flex rounded-lg bg-[#E6F4F7] p-1 gap-1">
+                <div className="inline-flex rounded-lg bg-[#EBF2F9] p-1 gap-1">
                   <button
                     type="button"
                     onClick={() => setVisitType('first')}
                     className={`rounded-md px-4 py-2 text-[13.5px] font-semibold transition-colors cursor-pointer ${
                       visitType === 'first'
-                        ? 'bg-white text-[#075C6E] shadow-xs'
-                        : 'text-[#3A5965] hover:text-[#0B2A35]'
+                        ? 'bg-white text-[#0B3B6B] shadow-xs'
+                        : 'text-[#3B516B] hover:text-[#0D1F35]'
                     }`}
                   >
-                    İlk Muayene
+                    {t.appointment.visitFirst}
                   </button>
                   <button
                     type="button"
                     onClick={() => setVisitType('followup')}
                     className={`rounded-md px-4 py-2 text-[13.5px] font-semibold transition-colors cursor-pointer ${
                       visitType === 'followup'
-                        ? 'bg-white text-[#075C6E] shadow-xs'
-                        : 'text-[#3A5965] hover:text-[#0B2A35]'
+                        ? 'bg-white text-[#0B3B6B] shadow-xs'
+                        : 'text-[#3B516B] hover:text-[#0D1F35]'
                     }`}
                   >
-                    Kontrol / Devam Tedavisi
+                    {t.appointment.visitFollowup}
                   </button>
                 </div>
               </div>
@@ -595,11 +669,11 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
               <div className="mt-4">
                 <label
                   htmlFor="appt-notes"
-                  className="block text-[13.5px] font-semibold text-[#0B2A35] mb-1.5"
+                  className="block text-[13.5px] font-semibold text-[#0D1F35] mb-1.5"
                 >
-                  Ek Not veya Şikayetiniz{' '}
-                  <span className="font-normal text-[#5B7A86]">
-                    (İsteğe bağlı)
+                  {t.appointment.notesLabel}{' '}
+                  <span className="font-normal text-[#59708A]">
+                    {t.appointment.optional}
                   </span>
                 </label>
                 <textarea
@@ -607,8 +681,8 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Örn. ağrı şikayeti, hassasiyet veya tercih ettiğiniz ek günler..."
-                  className="w-full rounded-lg border border-[#BFE0E8] px-3.5 py-2.5 text-[14.5px] text-[#0B2A35] placeholder:text-[#7E9BA6] resize-y"
+                  placeholder={t.appointment.notesPlaceholder}
+                  className="w-full rounded-lg border border-[#B5CAE2] px-3.5 py-2.5 text-[14.5px] text-[#0D1F35] placeholder:text-[#7A90A8] resize-y"
                 />
               </div>
             </div>
@@ -616,59 +690,76 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
             <div className="pt-2">
               <button
                 type="submit"
-                className="inline-flex min-h-[50px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#0B7E96] px-7 py-3 text-[15px] font-semibold text-white hover:bg-[#075C6E] transition-colors cursor-pointer"
+                className="inline-flex min-h-[50px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#104E8B] px-7 py-3 text-[15px] font-semibold text-white hover:bg-[#0B3B6B] transition-colors cursor-pointer"
               >
-                <CalendarCheck className="h-5 w-5" aria-hidden="true" />
-                <span>Randevu Talebini Oluştur</span>
+                <CalendarCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span>{t.appointment.submitCta}</span>
               </button>
             </div>
           </form>
 
-          <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+          <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24 text-start">
             {activeReceipt ? (
-              <div className="rounded-2xl border-2 border-[#0B7E96] bg-white p-6 shadow-sm">
-                <div className="flex items-center gap-2.5 text-[#0B7E96]">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E6F4F7]">
+              <div className="rounded-2xl border-2 border-[#104E8B] bg-white p-6 shadow-sm">
+                <div className="flex items-center gap-2.5 text-[#104E8B]">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#EBF2F9] shrink-0">
                     <Check className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-[12px] font-semibold uppercase tracking-wide">
-                      Talep Özeti Hazır
+                    <p className="text-[12px] font-semibold">
+                      {t.appointment.receipt.badge}
                     </p>
-                    <p className="text-[15px] font-bold text-[#0B2A35] tabular-nums">
-                      Kod: {activeReceipt.id}
+                    <p className="text-[15px] font-bold text-[#0D1F35] tabular-nums">
+                      {t.appointment.receipt.codePrefix}:{' '}
+                      <span dir="ltr">{activeReceipt.id}</span>
                     </p>
                   </div>
                 </div>
 
-                <dl className="mt-5 space-y-2.5 border-y border-[#E6F4F7] py-4 text-[13.5px]">
+                <dl className="mt-5 space-y-2.5 border-y border-[#EBF2F9] py-4 text-[13.5px]">
                   <div className="flex justify-between gap-2">
-                    <dt className="text-[#5B7A86]">İşlem</dt>
-                    <dd className="font-semibold text-[#0B2A35] text-right">
-                      {activeReceipt.reason}
+                    <dt className="text-[#59708A]">
+                      {t.appointment.receipt.treatment}
+                    </dt>
+                    <dd className="font-semibold text-[#0D1F35] text-end">
+                      {resolveReasonLabel(activeReceipt, t)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-[#5B7A86]">Hekim</dt>
-                    <dd className="font-semibold text-[#0B2A35] text-right">
+                    <dt className="text-[#59708A]">
+                      {t.appointment.receipt.doctor}
+                    </dt>
+                    <dd
+                      dir="ltr"
+                      className="font-semibold text-[#0D1F35] text-end"
+                    >
                       {activeReceipt.doctor}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-[#5B7A86]">Tarih</dt>
-                    <dd className="font-semibold text-[#0B2A35] text-right">
-                      {formatTurkishDate(activeReceipt.date)}
+                    <dt className="text-[#59708A]">
+                      {t.appointment.receipt.date}
+                    </dt>
+                    <dd className="font-semibold text-[#0D1F35] text-end">
+                      {formatLocalizedDate(activeReceipt.date, t.dateLocale)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-[#5B7A86]">Tercih Saat</dt>
-                    <dd className="font-semibold text-[#0B2A35] tabular-nums">
+                    <dt className="text-[#59708A]">
+                      {t.appointment.receipt.time}
+                    </dt>
+                    <dd
+                      dir="ltr"
+                      className="font-semibold text-[#0D1F35] tabular-nums"
+                    >
                       {activeReceipt.time}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-[#5B7A86]">Hasta</dt>
-                    <dd className="font-semibold text-[#0B2A35] text-right">
+                    <dt className="text-[#59708A]">
+                      {t.appointment.receipt.patient}
+                    </dt>
+                    <dd className="font-semibold text-[#0D1F35] text-end">
                       {activeReceipt.name}
                     </dd>
                   </div>
@@ -677,136 +768,153 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                 <div className="mt-5 space-y-2.5">
                   <a
                     href={`${CLINIC_INFO.whatsappUrl}?text=${encodeURIComponent(
-                      buildAppointmentMessage(activeReceipt),
+                      buildAppointmentMessage(activeReceipt, t),
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#0B7E96] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#075C6E] transition-colors"
+                    className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#104E8B] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#0B3B6B] transition-colors"
                   >
-                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>WhatsApp ile Onaya Gönder</span>
+                    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t.appointment.receipt.whatsappCta}</span>
                   </a>
 
                   <a
                     href={CLINIC_INFO.phones[0].href}
-                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#075C6E] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#054755] transition-colors tabular-nums"
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#0B3B6B] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#082d52] transition-colors tabular-nums"
                   >
-                    <Phone className="h-4 w-4" aria-hidden="true" />
-                    <span>Ara: {CLINIC_INFO.phones[0].label}</span>
+                    <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {t.appointment.receipt.callPrefix}:{' '}
+                      <span dir="ltr">{CLINIC_INFO.phones[0].label}</span>
+                    </span>
                   </a>
 
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => downloadIcsReminder(activeReceipt)}
-                      className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#CFE6EC] bg-white px-3 py-2 text-[12.5px] font-semibold text-[#0B2A35] hover:bg-[#F0F8FA] cursor-pointer"
+                      onClick={() => downloadIcsReminder(activeReceipt, t)}
+                      className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#C6D6E8] bg-white px-3 py-2 text-[12.5px] font-semibold text-[#0D1F35] hover:bg-[#F2F6FB] cursor-pointer"
                     >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Takvime Ekle</span>
+                      <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t.appointment.receipt.addToCalendar}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleCopy(activeReceipt)}
-                      className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#CFE6EC] bg-white px-3 py-2 text-[12.5px] font-semibold text-[#0B2A35] hover:bg-[#F0F8FA] cursor-pointer"
+                      className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#C6D6E8] bg-white px-3 py-2 text-[12.5px] font-semibold text-[#0D1F35] hover:bg-[#F2F6FB] cursor-pointer"
                     >
                       {copiedId === activeReceipt.id ? (
                         <>
                           <Check
-                            className="h-3.5 w-3.5 text-[#0B7E96]"
+                            className="h-3.5 w-3.5 text-[#104E8B]"
                             aria-hidden="true"
                           />
-                          <span className="text-[#0B7E96]">Kopyalandı</span>
+                          <span className="text-[#104E8B]">
+                            {t.appointment.receipt.copied}
+                          </span>
                         </>
                       ) : (
                         <>
-                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Kopyala</span>
+                          <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t.appointment.receipt.copy}</span>
                         </>
                       )}
                     </button>
                   </div>
                 </div>
 
-                <p className="mt-4 text-[12px] leading-[1.55] text-[#5B7A86]">
-                  Talep özeti cihazınıza kaydedildi. Kesin randevu onayı için
-                  lütfen WhatsApp veya telefon üzerinden kliniğimizle paylaşınız.
+                <p className="mt-4 text-[12px] leading-[1.55] text-[#59708A]">
+                  {t.appointment.receipt.note}
                 </p>
               </div>
             ) : (
-              <div className="rounded-2xl border border-[#C6E2E9] bg-white p-6">
-                <h3 className="text-[17px] font-bold text-[#0B2A35]">
-                  Seçim Özeti
+              <div className="rounded-2xl border border-[#C6D6E8] bg-white p-6">
+                <h3 className="text-[17px] font-bold text-[#0D1F35]">
+                  {t.appointment.summary.heading}
                 </h3>
                 <dl className="mt-4 space-y-3 text-[14px]">
-                  <div className="pb-2.5 border-b border-[#EAF6F9]">
-                    <dt className="text-[12px] text-[#5B7A86]">Konu / Tedavi</dt>
-                    <dd className="mt-0.5 font-semibold text-[#0B2A35]">
-                      {reason}
-                    </dd>
-                  </div>
-                  <div className="pb-2.5 border-b border-[#EAF6F9]">
-                    <dt className="text-[12px] text-[#5B7A86]">Hekim Tercihi</dt>
-                    <dd className="mt-0.5 font-semibold text-[#0B2A35]">
-                      {doctor}
-                    </dd>
-                  </div>
-                  <div className="pb-2.5 border-b border-[#EAF6F9]">
-                    <dt className="text-[12px] text-[#5B7A86]">
-                      Tarih &amp; Saat
+                  <div className="pb-2.5 border-b border-[#EDF3FA]">
+                    <dt className="text-[12px] text-[#59708A]">
+                      {t.appointment.summary.reason}
                     </dt>
-                    <dd className="mt-0.5 font-semibold text-[#0B2A35] tabular-nums">
-                      {formatTurkishDate(date)} · {time}
+                    <dd className="mt-0.5 font-semibold text-[#0D1F35]">
+                      {t.appointment.reasons[reasonId]}
+                    </dd>
+                  </div>
+                  <div className="pb-2.5 border-b border-[#EDF3FA]">
+                    <dt className="text-[12px] text-[#59708A]">
+                      {t.appointment.summary.doctor}
+                    </dt>
+                    <dd
+                      dir={selectedDoctor ? 'ltr' : undefined}
+                      className={`mt-0.5 font-semibold text-start ${
+                        selectedDoctor ? 'text-[#0D1F35]' : 'text-[#59708A]'
+                      }`}
+                    >
+                      {selectedDoctor
+                        ? selectedDoctor.name
+                        : t.appointment.summary.doctorUnselected}
+                    </dd>
+                  </div>
+                  <div className="pb-2.5 border-b border-[#EDF3FA]">
+                    <dt className="text-[12px] text-[#59708A]">
+                      {t.appointment.summary.dateTime}
+                    </dt>
+                    <dd className="mt-0.5 font-semibold text-[#0D1F35] tabular-nums">
+                      {formatLocalizedDate(date, t.dateLocale)} ·{' '}
+                      <span dir="ltr">{time}</span>
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[12px] text-[#5B7A86]">Ziyaret Türü</dt>
-                    <dd className="mt-0.5 font-semibold text-[#0B2A35]">
+                    <dt className="text-[12px] text-[#59708A]">
+                      {t.appointment.summary.visitType}
+                    </dt>
+                    <dd className="mt-0.5 font-semibold text-[#0D1F35]">
                       {visitType === 'first'
-                        ? 'İlk Muayene'
-                        : 'Kontrol / Devam Tedavisi'}
+                        ? t.appointment.visitFirst
+                        : t.appointment.visitFollowup}
                     </dd>
                   </div>
                 </dl>
 
-                <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-[#EAF6F9] p-3.5 text-[12.5px] leading-[1.55] text-[#3A5965]">
+                <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-[#EDF3FA] p-3.5 text-[12.5px] leading-[1.55] text-[#3B516B]">
                   <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#0B7E96]"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#104E8B]"
                     aria-hidden="true"
                   />
-                  <span>
-                    Talebiniz oluşturulduktan sonra WhatsApp ile tek dokunuşla
-                    kliniğe iletebilir, telefonla teyit alabilir veya takvim
-                    hatırlatıcısı (.ics) indirebilirsiniz.
-                  </span>
+                  <span>{t.appointment.summary.infoNote}</span>
                 </div>
               </div>
             )}
 
             {savedRequests.length > 0 && (
-              <div className="rounded-2xl border border-[#C6E2E9] bg-white p-5">
-                <h4 className="text-[14px] font-bold text-[#0B2A35]">
-                  Bu Cihazdaki Son Talepleriniz
+              <div className="rounded-2xl border border-[#C6D6E8] bg-white p-5">
+                <h4 className="text-[14px] font-bold text-[#0D1F35]">
+                  {t.appointment.saved.heading}
                 </h4>
                 <ul className="mt-3 space-y-2.5">
                   {savedRequests.map((item) => (
                     <li
                       key={item.id}
-                      className="rounded-xl border border-[#DCEEF2] bg-[#F3FAFC] p-3 text-[12.5px]"
+                      className="rounded-xl border border-[#D6E2EE] bg-[#F5F8FC] p-3 text-[12.5px]"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-semibold text-[#0B2A35]">
-                            {item.reason}
+                          <p className="font-semibold text-[#0D1F35]">
+                            {resolveReasonLabel(item, t)}
                           </p>
-                          <p className="mt-0.5 text-[#5B7A86] tabular-nums">
+                          <p
+                            dir="ltr"
+                            className="mt-0.5 text-[#59708A] tabular-nums text-start"
+                          >
                             {item.id} · {item.date} · {item.time}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleDeleteSaved(item.id)}
-                          aria-label={`${item.id} talebini sil`}
-                          className="p-1 text-[#5B7A86] hover:text-[#075C6E] cursor-pointer"
+                          aria-label={`${item.id} ${t.a11y.deleteRequestPrefix}`}
+                          className="p-1 text-[#59708A] hover:text-[#0B3B6B] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -814,20 +922,20 @@ export function AppointmentSection({ preset }: AppointmentSectionProps) {
                       <div className="mt-2 flex items-center gap-3">
                         <a
                           href={`${CLINIC_INFO.whatsappUrl}?text=${encodeURIComponent(
-                            buildAppointmentMessage(item),
+                            buildAppointmentMessage(item, t),
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-semibold text-[#0B7E96] hover:underline"
+                          className="font-semibold text-[#104E8B] hover:underline"
                         >
-                          WhatsApp
+                          {t.appointment.saved.whatsapp}
                         </a>
                         <button
                           type="button"
-                          onClick={() => downloadIcsReminder(item)}
-                          className="font-semibold text-[#075C6E] hover:underline cursor-pointer"
+                          onClick={() => downloadIcsReminder(item, t)}
+                          className="font-semibold text-[#0B3B6B] hover:underline cursor-pointer"
                         >
-                          Takvime Ekle
+                          {t.appointment.saved.addToCalendar}
                         </button>
                       </div>
                     </li>

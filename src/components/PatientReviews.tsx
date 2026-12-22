@@ -12,12 +12,13 @@ import {
   GOOGLE_REVIEWS_SUMMARY,
   PATIENT_REVIEWS,
 } from '../data/clinic';
+import { useLanguage } from '../i18n/LanguageContext';
 
-function FiveStars() {
+function FiveStars({ label }: { label: string }) {
   return (
     <span
-      className="inline-flex items-center gap-0.5 text-[#0B7E96]"
-      aria-label="5 üzerinden 5 yıldız"
+      className="inline-flex items-center gap-0.5 text-[#104E8B]"
+      aria-label={label}
     >
       {Array.from({ length: 5 }).map((_, i) => (
         <Star
@@ -31,6 +32,7 @@ function FiveStars() {
 }
 
 export function PatientReviews() {
+  const { t, locale } = useLanguage();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [itemsPerView, setItemsPerView] = useState(3);
   const [showAll, setShowAll] = useState(false);
@@ -79,6 +81,9 @@ export function PatientReviews() {
     ? PATIENT_REVIEWS
     : PATIENT_REVIEWS.slice(currentIndex, currentIndex + itemsPerView);
 
+  const ratingDisplay =
+    locale === 'tr' ? GOOGLE_REVIEWS_SUMMARY.rating : '4.6';
+
   return (
     <section
       id="yorumlar"
@@ -87,31 +92,34 @@ export function PatientReviews() {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
-          <div className="max-w-2xl">
-            <p className="text-[13px] font-semibold text-[#0B7E96]">
-              Google Yorumları
+          <div className="max-w-2xl text-start">
+            <p className="text-[13px] font-semibold text-[#104E8B]">
+              {t.reviews.eyebrow}
             </p>
             <h2
               id="reviews-heading"
-              className="mt-2 text-[28px] sm:text-[36px] font-semibold text-[#0B2A35]"
+              className="mt-2 text-[28px] sm:text-[36px] font-semibold text-[#0D1F35]"
             >
-              Hastalarımızın Deneyimleri
+              {t.reviews.heading}
             </h2>
-            <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14.5px] text-[#3A5965]">
-              <FiveStars />
-              <span className="font-semibold text-[#0B2A35] tabular-nums">
-                {GOOGLE_REVIEWS_SUMMARY.rating}/{GOOGLE_REVIEWS_SUMMARY.scale}
+            <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14.5px] text-[#3B516B]">
+              <FiveStars label={t.a11y.fiveStars} />
+              <span
+                dir="ltr"
+                className="font-semibold text-[#0D1F35] tabular-nums"
+              >
+                {ratingDisplay}/{GOOGLE_REVIEWS_SUMMARY.scale}
               </span>
-              <span className="text-[#BFE0E8]" aria-hidden="true">
+              <span className="text-[#B5CAE2]" aria-hidden="true">
                 ·
               </span>
               <span className="tabular-nums">
-                {GOOGLE_REVIEWS_SUMMARY.totalCount} Google yorumu
+                {GOOGLE_REVIEWS_SUMMARY.totalCount} {t.reviews.totalSuffix}
               </span>
-              <span className="text-[#BFE0E8]" aria-hidden="true">
+              <span className="text-[#B5CAE2]" aria-hidden="true">
                 ·
               </span>
-              <span>5 yıldızlı seçki ({PATIENT_REVIEWS.length} yorum)</span>
+              <span>{t.reviews.selectionLabel(PATIENT_REVIEWS.length)}</span>
             </div>
           </div>
 
@@ -119,17 +127,17 @@ export function PatientReviews() {
             <button
               type="button"
               onClick={() => setShowAll((prev) => !prev)}
-              className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#CFE6EC] bg-[#F3FAFC] px-4 text-[13.5px] font-semibold text-[#0B2A35] hover:border-[#0B7E96] hover:text-[#0B7E96] transition-colors cursor-pointer"
+              className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#C6D6E8] bg-[#F5F8FC] px-4 text-[13.5px] font-semibold text-[#0D1F35] hover:border-[#104E8B] hover:text-[#104E8B] transition-colors cursor-pointer"
             >
               {showAll ? (
                 <>
                   <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                  <span>Kaydırılabilir Görünüm</span>
+                  <span>{t.reviews.carouselView}</span>
                 </>
               ) : (
                 <>
                   <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                  <span>Tümünü Göster ({PATIENT_REVIEWS.length})</span>
+                  <span>{t.reviews.showAll(PATIENT_REVIEWS.length)}</span>
                 </>
               )}
             </button>
@@ -139,18 +147,24 @@ export function PatientReviews() {
                 <button
                   type="button"
                   onClick={handlePrev}
-                  aria-label="Önceki yorumlar"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#CFE6EC] bg-white text-[#0B2A35] hover:border-[#0B7E96] hover:text-[#0B7E96] transition-colors cursor-pointer"
+                  aria-label={t.a11y.prevReviews}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#C6D6E8] bg-white text-[#0D1F35] hover:border-[#104E8B] hover:text-[#104E8B] transition-colors cursor-pointer"
                 >
-                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                  <ChevronLeft
+                    className="h-5 w-5 rtl:rotate-180"
+                    aria-hidden="true"
+                  />
                 </button>
                 <button
                   type="button"
                   onClick={handleNext}
-                  aria-label="Sonraki yorumlar"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#CFE6EC] bg-white text-[#0B2A35] hover:border-[#0B7E96] hover:text-[#0B7E96] transition-colors cursor-pointer"
+                  aria-label={t.a11y.nextReviews}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#C6D6E8] bg-white text-[#0D1F35] hover:border-[#104E8B] hover:text-[#104E8B] transition-colors cursor-pointer"
                 >
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                  <ChevronRight
+                    className="h-5 w-5 rtl:rotate-180"
+                    aria-hidden="true"
+                  />
                 </button>
               </>
             )}
@@ -161,65 +175,74 @@ export function PatientReviews() {
           className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
           aria-live="polite"
         >
-          {visibleReviews.map((review) => (
-            <article
-              key={review.id}
-              className="flex flex-col justify-between rounded-2xl border border-[#CFE6EC] bg-[#F3FAFC] p-6 transition-colors hover:border-[#0B7E96]/55"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#0B7E96] text-white text-[13px] font-bold shrink-0"
-                      aria-hidden="true"
-                    >
-                      {getInitials(review.author)}
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="text-[15.5px] font-semibold text-[#0B2A35] leading-tight truncate">
-                        {review.author}
-                      </h3>
-                      <p className="text-[12.5px] text-[#5B7A86] mt-0.5">
-                        {review.relativeDate} · Google
-                      </p>
+          {visibleReviews.map((review) => {
+            const localized = t.reviews.items[review.id];
+            return (
+              <article
+                key={review.id}
+                className="flex flex-col justify-between rounded-2xl border border-[#C6D6E8] bg-[#F5F8FC] p-6 transition-colors hover:border-[#104E8B]/55 text-start"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#104E8B] text-white text-[13px] font-bold shrink-0"
+                        aria-hidden="true"
+                      >
+                        {getInitials(review.author)}
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-[15.5px] font-semibold text-[#0D1F35] leading-tight truncate">
+                          {review.author}
+                        </h3>
+                        <p className="text-[12.5px] text-[#59708A] mt-0.5">
+                          {localized?.relativeDate ?? review.relativeDate} ·
+                          Google
+                        </p>
+                      </div>
                     </div>
                   </div>
+
+                  <div className="mt-4">
+                    <FiveStars label={t.a11y.fiveStars} />
+                  </div>
+
+                  <p className="mt-3 text-[14.5px] leading-[1.68] text-[#243851]">
+                    &ldquo;{localized?.quote ?? review.quote}&rdquo;
+                  </p>
                 </div>
 
-                <div className="mt-4">
-                  <FiveStars />
-                </div>
-
-                <p className="mt-3 text-[14.5px] leading-[1.68] text-[#28444F]">
-                  &ldquo;{review.quote}&rdquo;
-                </p>
-              </div>
-
-              <a
-                href={CLINIC_INFO.googleMapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0B7E96] hover:text-[#075C6E] hover:underline underline-offset-4 self-start"
-              >
-                <span>Google Haritalar&apos;da Gör</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            </article>
-          ))}
+                <a
+                  href={CLINIC_INFO.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#104E8B] hover:text-[#0B3B6B] hover:underline underline-offset-4 self-start"
+                >
+                  <span>{t.reviews.viewOnMaps}</span>
+                  <ExternalLink
+                    className="h-3.5 w-3.5 rtl:-scale-x-100"
+                    aria-hidden="true"
+                  />
+                </a>
+              </article>
+            );
+          })}
         </div>
 
         <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           {!showAll ? (
-            <div className="flex items-center gap-3 text-[13px] text-[#3A5965] tabular-nums">
+            <div className="flex items-center gap-3 text-[13px] text-[#3B516B] tabular-nums">
               <span>
-                Gösterilen: {currentIndex + 1}–
-                {Math.min(currentIndex + itemsPerView, PATIENT_REVIEWS.length)} /{' '}
-                {PATIENT_REVIEWS.length}
+                {t.reviews.showingRange(
+                  currentIndex + 1,
+                  Math.min(currentIndex + itemsPerView, PATIENT_REVIEWS.length),
+                  PATIENT_REVIEWS.length,
+                )}
               </span>
               <div
                 className="flex items-center gap-1.5"
                 role="group"
-                aria-label="Yorum sayfaları"
+                aria-label={t.a11y.reviewPages}
               >
                 {Array.from({ length: Math.min(8, maxIndex + 1) }).map(
                   (_, i) => {
@@ -235,11 +258,11 @@ export function PatientReviews() {
                         key={i}
                         type="button"
                         onClick={() => setCurrentIndex(targetIdx)}
-                        aria-label={`Bölüm ${i + 1}`}
+                        aria-label={`${t.a11y.sectionLabel} ${i + 1}`}
                         className={`h-2 rounded-full transition-all cursor-pointer ${
                           active
-                            ? 'w-6 bg-[#0B7E96]'
-                            : 'w-2 bg-[#BFE0E8] hover:bg-[#82C4D2]'
+                            ? 'w-6 bg-[#104E8B]'
+                            : 'w-2 bg-[#B5CAE2] hover:bg-[#89B3DD]'
                         }`}
                       />
                     );
@@ -248,8 +271,8 @@ export function PatientReviews() {
               </div>
             </div>
           ) : (
-            <p className="text-[13px] text-[#3A5965] tabular-nums">
-              Toplam {PATIENT_REVIEWS.length} adet 5 yıldızlı yorum listeleniyor.
+            <p className="text-[13px] text-[#3B516B] tabular-nums">
+              {t.reviews.listingTotal(PATIENT_REVIEWS.length)}
             </p>
           )}
 
@@ -257,15 +280,18 @@ export function PatientReviews() {
             href={CLINIC_INFO.googleMapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#CFE6EC] bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0B2A35] hover:border-[#0B7E96] hover:text-[#0B7E96] transition-colors self-start sm:self-auto"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#C6D6E8] bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0D1F35] hover:border-[#104E8B] hover:text-[#104E8B] transition-colors self-start sm:self-auto"
           >
-            <span>Tüm Google Yorumlarını Aç</span>
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.reviews.openAllMaps}</span>
+            <ExternalLink
+              className="h-3.5 w-3.5 rtl:-scale-x-100"
+              aria-hidden="true"
+            />
           </a>
         </div>
 
-        <p className="mt-5 text-[12.5px] leading-[1.6] text-[#5B7A86] max-w-4xl">
-          {GOOGLE_REVIEWS_SUMMARY.note}
+        <p className="mt-5 text-[12.5px] leading-[1.6] text-[#59708A] max-w-4xl text-start">
+          {t.reviews.summaryNote}
         </p>
       </div>
     </section>

@@ -1,3 +1,10 @@
+import type {
+  AppointmentReasonId,
+  FaqItemId,
+  TreatmentCategoryKey,
+  TreatmentId,
+} from '../i18n/types';
+
 export type AccentTone = 'blue' | 'green' | 'orange' | 'pink';
 
 /**
@@ -21,11 +28,13 @@ export const CLINIC_INFO = {
       label: '0530 799 42 81',
       href: 'tel:+905307994281',
       type: 'Mobil & WhatsApp',
+      typeKey: 'mobile' as const,
     },
     {
       label: '0342 999 42 81',
       href: 'tel:+903429994281',
       type: 'Sabit Hat',
+      typeKey: 'landline' as const,
     },
   ],
   whatsappUrl: 'https://wa.me/905307994281',
@@ -52,7 +61,7 @@ export const CLINIC_IMAGES = {
 } as const;
 
 export interface BeforeAfterCase {
-  id: string;
+  id: 'ba-1' | 'ba-2' | 'ba-3' | 'ba-4';
   label: string;
   title: string;
   imageSrc: string;
@@ -108,8 +117,44 @@ export const BEFORE_AFTER_CASES: BeforeAfterCase[] = [
   },
 ];
 
+export interface ClinicVideo {
+  id: 'vid-1' | 'vid-2' | 'vid-3';
+  label: string;
+  title: string;
+  description: string;
+  src: string;
+  accent: AccentTone;
+}
+
+export const CLINIC_VIDEOS: ClinicVideo[] = [
+  {
+    id: 'vid-1',
+    label: 'Video 01',
+    title: 'Diş Eti ve Restorasyon Hazırlığı',
+    description: 'Diş eti sınırı ve restorasyon öncesi hassas hazırlık aşaması.',
+    src: '/assets/aistudio/1222_fc2b9747.mp4',
+    accent: 'blue',
+  },
+  {
+    id: 'vid-2',
+    label: 'Video 02',
+    title: 'Klinik Muayene ve Değerlendirme',
+    description: 'Diş eti kenarındaki yapısal durumun yakın klinik incelemesi.',
+    src: '/assets/aistudio/1222__1__c3c8c293.mp4',
+    accent: 'green',
+  },
+  {
+    id: 'vid-3',
+    label: 'Video 03',
+    title: 'İmplant ve Ölçü Aşaması',
+    description: 'Üst çene implant üstü ölçü alma sürecinden klinik kesit.',
+    src: '/assets/aistudio/1222_1__9ae2ca0b.mp4',
+    accent: 'blue',
+  },
+];
+
 export interface TrustPillar {
-  id: string;
+  id: 'patient-focus' | 'hygiene' | 'communication' | 'warm-service';
   title: string;
   description: string;
   accent: AccentTone;
@@ -151,14 +196,10 @@ export const TRUST_PILLARS: TrustPillar[] = [
   },
 ];
 
-export type TreatmentCategory =
-  | 'all'
-  | 'implant-cerrahi'
-  | 'estetik-koruyucu'
-  | 'restoratif-ortodonti';
+export type TreatmentCategory = TreatmentCategoryKey;
 
 export interface TreatmentItem {
-  id: string;
+  id: TreatmentId;
   title: string;
   shortDescription: string;
   detailDescription: string;
@@ -284,7 +325,7 @@ export const TREATMENTS: TreatmentItem[] = [
 ];
 
 export interface DoctorProfile {
-  id: string;
+  id: 'oguzhan-bozbas' | 'ayse-bozbas';
   name: string;
   title: string;
   initials: string;
@@ -301,7 +342,9 @@ export const DOCTORS: DoctorProfile[] = [
     title: 'Diş Hekimi',
     initials: 'OB',
     accent: 'blue',
-    photoAlt: 'Dt. Oğuzhan Bozbaş portre alanı',
+    photoUrl:
+      '/assets/aistudio/Gemini_Generated_Image_30276e9d14dd05fb_e3e93689.jpeg',
+    photoAlt: 'Dt. Oğuzhan Bozbaş portresi',
     note: 'Ağız ve diş sağlığı değerlendirmelerinde hastayı sürece dahil eden, açık ve bilgilendirici bir iletişim yaklaşımı benimsemektedir.',
   },
   {
@@ -310,7 +353,9 @@ export const DOCTORS: DoctorProfile[] = [
     title: 'Diş Hekimi',
     initials: 'AB',
     accent: 'green',
-    photoAlt: 'Dt. Ayşe Bozbaş portre alanı',
+    photoUrl:
+      '/assets/aistudio/Gemini_Generated_Image_0bcadb6c630d4a93_b168e28f.jpeg',
+    photoAlt: 'Dt. Ayşe Bozbaş portresi',
     note: 'Tedavi sürecinin her adımında hasta konforu, hijyen ve sakin bir klinik deneyimi ön planda tutmaktadır.',
   },
 ];
@@ -524,6 +569,19 @@ export const NAV_LINKS = [
   { href: '#iletisim', label: 'İletişim' },
 ] as const;
 
+export const APPOINTMENT_REASON_IDS: AppointmentReasonId[] = [
+  'general',
+  'implant',
+  'canal',
+  'whitening',
+  'zirconia',
+  'filling',
+  'scaling',
+  'orthodontics',
+  'wisdom',
+  'other',
+];
+
 export const APPOINTMENT_REASONS = [
   'Genel Muayene / Kontrol',
   'İmplant Tedavisi',
@@ -566,31 +624,42 @@ export const ACCENT_STYLES: Record<
   }
 > = {
   blue: {
-    text: 'text-[#0B7E96]',
-    softBg: 'bg-[#E6F4F7]',
-    topLine: 'bg-[#0B7E96]',
-    border: 'border-[#BFE0E8]',
-    dot: 'bg-[#0B7E96]',
+    text: 'text-[#104E8B]',
+    softBg: 'bg-[#EBF2F9]',
+    topLine: 'bg-[#104E8B]',
+    border: 'border-[#B5CAE2]',
+    dot: 'bg-[#104E8B]',
   },
   green: {
-    text: 'text-[#075C6E]',
-    softBg: 'bg-[#EDF8FA]',
-    topLine: 'bg-[#2BA6BC]',
-    border: 'border-[#C6E4EC]',
-    dot: 'bg-[#2BA6BC]',
+    text: 'text-[#0B3B6B]',
+    softBg: 'bg-[#F0F5FA]',
+    topLine: 'bg-[#2C72B8]',
+    border: 'border-[#C6D6E8]',
+    dot: 'bg-[#2C72B8]',
   },
   orange: {
-    text: 'text-[#0B7E96]',
-    softBg: 'bg-[#E6F4F7]',
-    topLine: 'bg-[#0D8AA3]',
-    border: 'border-[#BFE0E8]',
-    dot: 'bg-[#0D8AA3]',
+    text: 'text-[#104E8B]',
+    softBg: 'bg-[#EBF2F9]',
+    topLine: 'bg-[#1560A8]',
+    border: 'border-[#B5CAE2]',
+    dot: 'bg-[#1560A8]',
   },
   pink: {
-    text: 'text-[#075C6E]',
-    softBg: 'bg-[#EDF8FA]',
-    topLine: 'bg-[#4AC0D3]',
-    border: 'border-[#C6E4EC]',
-    dot: 'bg-[#4AC0D3]',
+    text: 'text-[#0B3B6B]',
+    softBg: 'bg-[#F0F5FA]',
+    topLine: 'bg-[#5B9AD6]',
+    border: 'border-[#C6D6E8]',
+    dot: 'bg-[#5B9AD6]',
   },
 };
+
+export const FAQ_ITEM_IDS: FaqItemId[] = [
+  'first-visit',
+  'pain',
+  'implant-duration',
+  'canal-sessions',
+  'walk-in',
+  'children',
+  'treatments-offered',
+  'location-access',
+];
